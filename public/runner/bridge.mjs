@@ -69,6 +69,17 @@ function cleanEnv(noClaude = false) {
  * Vrne { result, code, session, cancelled }. cancelled = tek je bil ustavljen na strani (410).
  */
 async function runPrompt(runId, job, extraSystem = "") {
+  const r = await runPromptOnce(runId, job, extraSystem, !job.resume);
+  // seje ni več na stroju (predpomnilnik Actions poteče po 7 dneh brez uporabe): začni novo
+  if (job.resume && r.code && !r.cancelled && /No conversation found/i.test(r.errText)) {
+    console.error(`Seja ${job.resume} ni najdena, začenjam novo.`);
+    return runPromptOnce(runId, { ...job, resume: null }, extraSystem, true,
+      { k: "git", text: "Prejšnje seje Clauda ni več v predpomnilniku GitHuba — nadaljujem v novi seji (brez spomina na prejšnji pogovor)." });
+  }
+  return r;
+}
+
+async function runPromptOnce(runId, job, extraSystem, showErr, notice = null) {
   const args = [...job.args];
   const system = [job.system, extraSystem].filter(Boolean).join("\n\n");
   if (system) args.push("--append-system-prompt", system);
@@ -79,6 +90,7 @@ async function runPrompt(runId, job, extraSystem = "") {
   let child = null, cancelled = false, lastPost = 0;
   const tools = {};
   const push = (item) => queue.push({ seq: seq++, item });
+  if (notice) push(notice);
   function flush(force = false) {
     // vsaj vsakih 5 s (tudi prazno), da runner hitro izve za Ustavi
     if (!force && !queue.length && sess === sentSession && Date.now() - lastPost < 5000) return flushing;
@@ -114,6 +126,7 @@ async function runPrompt(runId, job, extraSystem = "") {
       push({ k: "deny", tool: t.name, command: t.input?.command || "", desc: describe(t.input) });
     } else if (m.type === "result") {
       result = { cost: m.total_cost_usd, ms: m.duration_ms, error: !!m.is_error, turns: m.num_turns };
+      if (m.is_error) resultText = [typeof m.result === "string" ? m.result : "", ...(m.errors || []).map(String)].filter(Boolean).join("\n");
       // starejše različice ne pošiljajo permission_denied sproti
       for (const d of m.permission_denials || []) {
         if (d.tool_name === "ExitPlanMode") continue;
@@ -125,9 +138,10 @@ async function runPrompt(runId, job, extraSystem = "") {
     }
   }
 
+  let errBuf = "", resultText = "";
   const code = await new Promise((resolveCode) => {
     child = spawn(process.env.CLAUDE_BIN || "claude", args, { env, stdio: ["pipe", "pipe", "pipe"] });
-    let buf = "", errBuf = "";
+    let buf = "";
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (d) => {
       buf += d;
@@ -141,15 +155,16 @@ async function runPrompt(runId, job, extraSystem = "") {
     child.on("close", (c) => {
       if (done) return; done = true;
       if (buf.trim()) onLine(buf);
-      if (c && !result && !cancelled) push({ k: "err", text: short(errBuf, 600) || "Izhod " + c });
+      // napaka tudi, ko Claude vrne result z is_error (npr. --resume brez seje): sicer pogovor ostane prazen
+      if (showErr && (c || result?.error) && !cancelled) push({ k: "err", text: short(resultText || errBuf, 600) || (c ? "Izhod " + c : "Claude je končal z napako.") });
       resolveCode(c || 0);
     });
     child.stdin.end(job.prompt);
   });
 
   clearInterval(timer);
-  if (!cancelled) await flush(true);
-  return { result, code, session: sess, cancelled };
+  if (!cancelled && (showErr || !code)) await flush(true);
+  return { result, code, session: sess, cancelled, errText: errBuf + "\n" + resultText };
 }
 
 // ---------- en prompt = en tek ----------
