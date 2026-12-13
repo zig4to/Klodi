@@ -105,6 +105,7 @@ export default function CloudChat({ repo: initialRepo, title, userId }: Props) {
   const [sso, setSso] = useState<{ key: string; hash: string } | null>(null);
   const [migs, setMigs] = useState<CloudMigration[]>([]);
   const [migBusy, setMigBusy] = useState<string | null>(null);
+  const [askEnd, setAskEnd] = useState(false); // potrditev konca žive seje (gumb Živo med tekom)
 
   const rootRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLElement>(null);
@@ -487,16 +488,31 @@ export default function CloudChat({ repo: initialRepo, title, userId }: Props) {
     }
   }
 
-  // Živo samo zažene (med zagonom: prekliči); konec in objava sta na gumbu Push
+  // Živo: zažene; med zagonom prekliče; med tekom (po potrditvi) konča in objavi brez ponovnega prižiga.
+  // Push: objavi in sejo znova prižge.
   async function toggleLive() {
     try {
-      if (liveStatus === "starting") {
+      if (liveStatus === "ready") {
+        nearBottom.current = true;
+        setAskEnd(true);
+      } else if (liveStatus === "starting") {
         await call("/api/live", { op: "end" });
         note("Živa seja preklicana.");
       } else if (!liveOpen) {
         await call("/api/live", { op: "start" });
         note("Zaganjam živo sejo (1–2 min). Prompte lahko pišeš že zdaj; spremembe se objavijo, ko klikneš Push ali po 20 min brez dela.");
       }
+    } catch {}
+  }
+
+  const publishTarget = repo.mode === "pr" ? "v pull request" : "v " + repo.default_branch;
+
+  // Konec žive seje z gumbom Živo: objavi kot Push, a brez oznake za ponovni prižig
+  async function endLive() {
+    setAskEnd(false);
+    try {
+      await call("/api/live", { op: "end" });
+      note("Končujem živo sejo: objavljam spremembe " + publishTarget + ". Seja se ne bo znova prižgala.");
     } catch {}
   }
 
@@ -757,6 +773,24 @@ export default function CloudChat({ repo: initialRepo, title, userId }: Props) {
     out.push(...migs.filter((m) => !(m.run_id && shown.has(m.run_id)) && MIG_OPEN(m)).map(renderMig));
     if (lastRun && !openThread && !ACTIVE(lastRun)) out.push(<div className="divider" key="dnew">Nov pogovor</div>);
     if (liveOpen && live!.error) out.push(<div className="err" key="live-err">{live!.error}</div>);
+    if (askEnd && liveStatus === "ready") {
+      out.push(
+        <div className="mig" key="live-end">
+          <div className="mig-h">
+            <Svg p={ICO_LIVE} />
+            Konec žive seje
+          </div>
+          <div className="meta">
+            Seja se konča, spremembe seje se objavijo {publishTarget}. Predogled v živo se ugasne.
+            Novo sejo zaženeš z gumbom Živo.
+          </div>
+          <div className="row">
+            <button type="button" className="go" disabled={running} onClick={endLive}>Končaj in objavi</button>
+            <button type="button" onClick={() => setAskEnd(false)}>Prekliči</button>
+          </div>
+        </div>,
+      );
+    }
     const waitText = running
       ? lastRun!.status === "queued"
         ? liveStatus === "starting" ? "Čakam, da se živa seja zažene …" : liveOpen ? "Claude dela …" : "Zaganjam runner …"
@@ -821,10 +855,11 @@ export default function CloudChat({ repo: initialRepo, title, userId }: Props) {
           title={
             liveStatus === "starting" ? "Živa seja se zaganja (klik: prekliči)"
             : liveStatus === "ending" ? "Živa seja se zaključuje"
-            : liveOpen ? "Živa seja teče: predogled v živo (konec in objava: Push)"
+            : liveStatus === "ready" && running ? "Claude dela: počakaj ali ga ustavi, nato končaj sejo"
+            : liveStatus === "ready" ? "Živa seja teče (klik: končaj sejo in objavi spremembe)"
             : "Začni živo sejo: dev strežnik v Actions, predogled v živo, objava s Push"
           }
-          disabled={!ready || (liveOpen && liveStatus !== "starting")}
+          disabled={!ready || liveStatus === "ending" || (liveStatus === "ready" && running)}
           onClick={toggleLive}
         >
           <Svg p={ICO_LIVE} />
