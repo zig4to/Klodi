@@ -84,7 +84,8 @@ vpis tokena.
    proxy :8787 (piškotki → `SameSite=None; Secure; Partitioned` v Set-Cookie in prek vstavljene
    skripte za `document.cookie`, ker se Lax piškotki iz iframa ne pošiljajo → ob vsakem kliku
    bi bila spet prijava; Host `localhost:<port>`, Location brez localhost, WebSocket) →
-   `cloudflared` quick tunnel →
+   `cloudflared` quick tunnel (če se proces ustavi, do 3 poskusi s 5/10 s premora; napaka
+   predogleda vsebuje zadnje vrstice izpisa, prednostno tiste z ERR/error) →
    `/api/runner/session` op `preview` → zanka op `next` (vsake 3 s) → za vsak
    prompt nov `claude -p --resume` + `--append-system-prompt` o dev strežniku.
    Prompti v seji ne naredijo dispatcha (`startRun` jih samo postavi v vrsto).

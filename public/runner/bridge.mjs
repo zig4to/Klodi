@@ -11,7 +11,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, createWriteStream, chmodSync, statSync, createReadStream, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
-import { join, relative, resolve, extname, sep } from "node:path";
+import { join, relative, resolve, extname, sep, basename } from "node:path";
 
 const API = process.env.CC_API, RUN = process.env.CC_RUN, TOKEN = process.env.CC_TOKEN;
 const LIVE = process.env.CC_LIVE === "1";
@@ -221,8 +221,22 @@ function background(log, cmd, args, env, re, ms) {
     p.stdout.on("data", on);
     p.stderr.on("data", on);
     p.on("error", (e) => { if (!done) { done = true; clearTimeout(t); rej(e); } });
-    p.on("close", (c) => { if (!done) { done = true; clearTimeout(t); rej(new Error(`${cmd} se je ustavil (izhod ${c}). Glej dnevnik.`)); } });
+    p.on("close", (c) => {
+      if (done) return;
+      done = true; clearTimeout(t);
+      const tail = outputTail(seen);
+      const e = new Error(`${basename(cmd)} se je ustavil (izhod ${c})` + (tail ? `: ${tail}` : ". Glej dnevnik."));
+      e.exited = true;
+      rej(e);
+    });
   });
+}
+
+/** Zadnje vrstice izpisa za sporočilo o napaki: najprej vrstice z napako, sicer zadnje tri. */
+function outputTail(out) {
+  const lines = String(out).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const errs = lines.filter((l) => /\b(ERR|error|failed|fatal)\b/i.test(l));
+  return short((errs.length ? errs : lines).slice(-3).join(" | "), 300);
 }
 
 const MIME = {
@@ -364,8 +378,20 @@ async function startTunnel(log, dev) {
     args = ["tunnel", "--no-autoupdate", "--url", `${dev.https ? "https" : "http"}://localhost:${dev.port}`, "--http-host-header", `localhost:${dev.port}`];
     if (dev.https) args.push("--no-tls-verify");
   }
-  const m = await background(log, bin, args, cleanEnv(true), /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/, 90_000);
-  return m[0];
+  // Quick tunnel včasih takoj odpove (Cloudflare začasno zavrne nov tunel): poskusi še dvakrat.
+  // Ob preteku časa ne ponavljaj (proces še teče, ponovitev bi le podaljšala čakanje).
+  const TRIES = 3;
+  for (let i = 1; ; i++) {
+    try {
+      const m = await background(log, bin, args, cleanEnv(true), /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/, 90_000);
+      return m[0];
+    } catch (e) {
+      if (!e.exited || i >= TRIES) throw e;
+      log.write(`\ntunel: poskus ${i}/${TRIES} ni uspel (${e.message}), ponavljam čez ${i * 5} s\n`);
+      console.error(`tunel: poskus ${i}/${TRIES} ni uspel:`, e.message);
+      await sleep(i * 5000);
+    }
+  }
 }
 
 async function live() {
