@@ -879,7 +879,7 @@ export default function CloudChat({ repo: initialRepo, title, userId }: Props) {
         >
           <Svg p={ICO_PUSH} />
         </button>
-        <a href={`https://github.com/${repo.full_name}${lastRun?.commit_url ? "/commits/" + repo.default_branch : ""}`} target="_blank" rel="noopener">
+        <a href={`https://github.com/${repo.full_name}${lastRun?.commit_url ? "/commits/" + repo.default_branch : ""}`} target="_blank" rel="noopener" className="gh-link">
           <button type="button" className="ico" title="Odpri na GitHubu" aria-label="Odpri na GitHubu">
             <Svg p={ICON.github} />
           </button>

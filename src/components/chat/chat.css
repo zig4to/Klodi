@@ -166,6 +166,7 @@
     &.chat-min #chat { display: none; }
     &.chat-min #pv.collapsed ~ #chat { display: flex; } /* predogled skrit: pogovor mora ostati */
     &.chat-closing #chat { padding-top: 0; padding-bottom: 0; overflow: hidden; }
+    .gh-link { display: none; } /* na telefonu je gumb GitHub na kartici na domači strani */
   }
 
   /* ---------- pogovor ---------- */

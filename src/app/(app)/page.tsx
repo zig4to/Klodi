@@ -2,7 +2,7 @@ import Link from "next/link";
 import SsoBridge from "@/components/auth/SsoBridge";
 import AutoRefresh from "@/components/AutoRefresh";
 import NoAccess from "@/components/NoAccess";
-import { IconPlus } from "@/components/ui/icons";
+import { IconGithub, IconPlus } from "@/components/ui/icons";
 import { hasAccess } from "@/lib/cloud";
 import { createClient } from "@/lib/supabase/server";
 import { repoTitle, iconSvg, repoStyle } from "@/lib/suite";
@@ -54,10 +54,10 @@ export default async function Home() {
               : ls === "ending" ? { t: "Objavljam", c: "bg-sky-500/15 text-sky-700 dark:text-sky-400", d: "bg-sky-500", h: "Živa seja se zaključuje in objavlja spremembe" }
               : null;
             return (
+              <div key={r.id} className="relative">
               <Link
-                key={r.id}
                 href={ready ? `/r/${r.id}?zivo=1` : `/r/${r.id}`}
-                className="group relative flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-800 dark:bg-gray-900"
+                className="group relative flex h-full flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-800 dark:bg-gray-900"
                 style={{ ["--a" as string]: repoStyle(r).accent, ["--b" as string]: repoStyle(r).accent2 }}
               >
                 <span
@@ -69,7 +69,7 @@ export default async function Home() {
                 {badge && (
                   <span
                     title={badge.h}
-                    className={`absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${badge.c}`}
+                    className={`absolute right-12 top-3 inline-flex min-[900px]:right-3 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${badge.c}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${badge.d}`} />
                     {badge.t}
@@ -85,6 +85,18 @@ export default async function Home() {
                   </span>
                 )}
               </Link>
+              {/* telefon: GitHub je tu (v pogledu razvijalca je skrit) */}
+              <a
+                href={`https://github.com/${r.full_name}`}
+                target="_blank"
+                rel="noopener"
+                title="Odpri na GitHubu"
+                aria-label="Odpri na GitHubu"
+                className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900 min-[900px]:hidden dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+              >
+                <IconGithub className="h-[18px] w-[18px]" />
+              </a>
+              </div>
             );
           })}
         </div>
