@@ -52,6 +52,20 @@ function describe(input) {
   return "";
 }
 
+/** postgresql://user:geslo@host:port/baza?sslmode=… → PGHOST, PGUSER … (psql jih bere sam). */
+function pgEnv(url) {
+  try {
+    const u = new URL(url);
+    return {
+      PGHOST: u.hostname, PGPORT: u.port || "5432", PGUSER: decodeURIComponent(u.username),
+      PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: decodeURIComponent(u.pathname.slice(1)) || "postgres",
+      PGSSLMODE: u.searchParams.get("sslmode") || "require", PGAPPNAME: "klodi-claude",
+    };
+  } catch {
+    return {};
+  }
+}
+
 /** Okolje brez žetonov Klodija/GitHuba (za Clauda); `noClaude` odstrani še Claude poverilnice (dev strežnik). */
 function cleanEnv(noClaude = false) {
   const env = { ...process.env };
@@ -60,6 +74,9 @@ function cleanEnv(noClaude = false) {
   if (!env.ANTHROPIC_API_KEY || noClaude) delete env.ANTHROPIC_API_KEY;
   // vloga samo za branje sheme: Claude jo sme, dev strežnik ne
   if (!env.SUPABASE_DB_URL_RO || noClaude) delete env.SUPABASE_DB_URL_RO;
+  // psql brez "$SUPABASE_DB_URL_RO" v ukazu: Claude Code ukaza z razširitvijo spremenljivke nikoli
+  // ne odobri samodejno (okno Dovoli kljub Bash(psql *)), zato povezava v PG* spremenljivkah
+  else Object.assign(env, pgEnv(env.SUPABASE_DB_URL_RO));
   if (noClaude) for (const k of ["CC_API", "CC_RUN", "CC_LIVE"]) delete env[k];
   return env;
 }

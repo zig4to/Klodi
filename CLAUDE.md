@@ -109,6 +109,8 @@ vpis tokena.
    `psql -c` (ena transakcija + zapis v `supabase_migrations.schema_migrations`; psql ga ne
    razčlenjuje, zato `\!` ne deluje; max 120 KB). Claude dobi kvečjemu `SUPABASE_DB_URL_RO`
    (vloga `klodi_ro`, samo branje: shema + podatki v `public`, glej Baza), `Bash(psql *)` je v ALLOWED.
+   Bridge niz razstavi v `PG*` spremenljivke, Claude kliče gol `psql -c …`: ukaza z `$SPREMENLJIVKA`
+   Claude Code nikoli ne odobri samodejno (okno Dovoli kljub pravilu).
    V živi seji se migracija objavi šele s Push: runner po vsakem promptu pogleda
    `git status supabase/migrations` in v pogovor doda opomnik „Migracija čaka na objavo“.
    Imena secretov v `cloud_repos.db_secrets` (`checkSecret`). Pooler niz (Session), ker

@@ -62,7 +62,7 @@ export function systemPrompt(repo: { db_secrets?: string[] | null }): string {
     `nova datoteka ${MIGRATIONS_DIR}<YYYYMMDDHHMMSS>_<kratko_ime>.sql (idempotentno: if not exists / natančen where, brez BEGIN/COMMIT — izvede se v eni transakciji); po potrebi posodobi tipe v kodi.`,
     "Po objavi uporabnik SQL pregleda in ga izvede s klikom Izvedi migracijo v Klodiju; v odgovoru na kratko povej, kaj migracija naredi, in da jo izvede s tem klikom.",
     s.includes("SUPABASE_DB_URL_RO")
-      ? `Bazo lahko bereš (samo branje; shema in, če jih vloga sme, podatki v shemi public): psql "$SUPABASE_DB_URL_RO" -c '\\d ime_tabele' ali -c 'select …'. Pred podatkovno migracijo preberi vrstice, ki jih bo spremenila, in v odgovoru povej, kaj se bo zgodilo; če branje vrne permission denied, piši idempotentno migracijo z natančnim where.`
+      ? `Bazo lahko bereš (samo branje; shema in, če jih vloga sme, podatki v shemi public): psql -c '\\d ime_tabele' ali psql -c 'select …' (povezava je že nastavljena v PG* spremenljivkah; v ukaz ne piši $SUPABASE_DB_URL_RO ali drugih $spremenljivk, ker ukaz s spremenljivko zahteva ročno odobritev). Pred podatkovno migracijo preberi vrstice, ki jih bo spremenila, in v odgovoru povej, kaj se bo zgodilo; če branje vrne permission denied, piši idempotentno migracijo z natančnim where.`
       : "",
   ].filter(Boolean).join(" ");
 }
