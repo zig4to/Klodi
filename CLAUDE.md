@@ -108,7 +108,9 @@ vpis tokena.
    `/api/runner/migration`, preveri, da je enak datoteki v privzeti veji, in ga pošlje kot en niz
    `psql -c` (ena transakcija + zapis v `supabase_migrations.schema_migrations`; psql ga ne
    razčlenjuje, zato `\!` ne deluje; max 120 KB). Claude dobi kvečjemu `SUPABASE_DB_URL_RO`
-   (vloga `klodi_ro` brez pravic: samo shema iz pg_catalog), `Bash(psql *)` je v ALLOWED.
+   (vloga `klodi_ro`, samo branje: shema + podatki v `public`, glej Baza), `Bash(psql *)` je v ALLOWED.
+   V živi seji se migracija objavi šele s Push: runner po vsakem promptu pogleda
+   `git status supabase/migrations` in v pogovor doda opomnik „Migracija čaka na objavo“.
    Imena secretov v `cloud_repos.db_secrets` (`checkSecret`). Pooler niz (Session), ker
    Actions nima IPv6.
 
@@ -180,9 +182,11 @@ minute Actions (zasebni repo), zagon 1–2 min, max ~6 h.
 | `0001_init` | `cloud_installations`, `cloud_repos`, `cloud_threads`, `cloud_runs`, `cloud_events`, RLS, Realtime | izvedena 2026-11-12 (`cloud_init` + `cloud_runs_hide_token` + `cloud_access_klodi`) |
 | `0002_live` | `cloud_sessions` (živa seja), `cloud_runs.session_id`, RLS, stolpčni grant brez `token_hash`, Realtime | izvedena 2026-11-13 (`cloud_live_sessions`) |
 | `0003_migrations` | `cloud_migrations`, `cloud_repos.db_secrets`, RLS, stolpčni grant brez `token_hash`, Realtime | izvedena 2026-11-19 (`cloud_migrations`) |
+| `0004_klodi_ro_read` | `klodi_ro`: select na `public` (+ default privileges za nove tabele postgres), `bypassrls`; brez `cloud_*` in stolpcev `token` | izvedena 2026-12-16 (`klodi_ro_read`) |
 
 Vloga `klodi_ro` (za `SUPABASE_DB_URL_RO`) je ustvarjena 2026-11-19 (`klodi_ro_role`): login, brez
-članstev in pravic, `default_transaction_read_only`, `statement_timeout 15s`, največ 5 povezav.
+članstev, `default_transaction_read_only`, `statement_timeout 15s`, največ 5 povezav. Od 0004 bere
+podatke v `public` (Claude v Actions jih vidi): nova tabela z žetoni/skrivnostmi → `revoke select … from klodi_ro`.
 Geslo nastavi Žiga sam (`alter role klodi_ro password …` v SQL Editorju), nikoli prek pogovora.
 
 `src/lib/types/database.types.ts` je ročno napisan — ob novi migraciji ga posodobi.

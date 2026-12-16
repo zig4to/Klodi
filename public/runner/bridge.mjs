@@ -164,7 +164,7 @@ async function runPromptOnce(runId, job, extraSystem, showErr, notice = null) {
 
   clearInterval(timer);
   if (!cancelled && (showErr || !code)) await flush(true);
-  return { result, code, session: sess, cancelled, errText: errBuf + "\n" + resultText };
+  return { result, code, session: sess, cancelled, errText: errBuf + "\n" + resultText, seq };
 }
 
 // ---------- en prompt = en tek ----------
@@ -424,7 +424,9 @@ async function live() {
     "Teče živa seja Klodi: uporabnik vidi aplikacijo v živo v predogledu.",
     dev ? `Dev strežnik že teče na ${dev.https ? "https" : "http"}://localhost:${dev.port}${dev.hot ? " s hot reloadom" : " (statične datoteke, predogled se osveži po vsakem odgovoru)"}; dnevnik je v ${logPath}. Ne zaganjaj ga znova in ga ne ustavljaj.` : "",
     "Ne commitaj in ne pushaj: vse spremembe seje se objavijo ob koncu seje.",
+    `Migracija baze (${MIG_DIR}) se v živi seji ne izvede sproti: uporabnik pritisne Push (objavi in sejo znova prižge), nato se v Klodiju pokaže kartica „Migracija baze“ z gumbom Izvedi migracijo. To mu povej, ko migracijo napišeš.`,
   ].filter(Boolean).join(" ");
+  let migSeen = "";
 
   while (Date.now() - t0 < MAX_MS) {
     let n;
@@ -435,6 +437,14 @@ async function live() {
     state.prompts.push(n.run.prompt);
     save();
     const r = await runPrompt(n.run.id, n.run, sys);
+    // nova/spremenjena migracija: v pogovoru povej, da jo objavi Push (kartica pride šele po objavi)
+    const mig = pendingMigrations();
+    if (!r.cancelled && mig.length && mig.join("\n") !== migSeen) {
+      migSeen = mig.join("\n");
+      await post("/api/runner/events", { run_id: n.run.id, items: [{ seq: r.seq ?? 0, item: {
+        k: "git", text: `Migracija čaka na objavo (${mig.join(", ")}): pritisni Push, nato se pokaže kartica z gumbom Izvedi migracijo.`,
+      } }] }).catch((e) => console.error("events:", e.message));
+    }
     if (!r.cancelled) {
       await post("/api/runner/finish", { run_id: n.run.id, result: r.result, status: r.code ? "error" : "done", session_id: r.session })
         .catch((e) => console.error("finish:", e.message));
@@ -599,6 +609,17 @@ function changedMigrations() {
     out.push({ path, sql: sql.length > MIG_MAX ? sql.slice(0, MIG_MAX) : sql, changed: parts[i] === "M", big: sql.length > MIG_MAX });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Živa seja: nove ali spremenjene (še neobjavljene) datoteke supabase/migrations/*.sql. */
+function pendingMigrations() {
+  try {
+    const raw = execFileSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", MIG_DIR], { encoding: "utf8" });
+    return raw.split("\0").filter((l) => l.length > 3 && !l.slice(0, 2).includes("D"))
+      .map((l) => l.slice(3)).filter((p) => p.startsWith(MIG_DIR) && /\.sql$/i.test(p)).sort();
+  } catch {
+    return [];
+  }
 }
 
 const lf = (s) => String(s).replace(/\r\n/g, "\n");

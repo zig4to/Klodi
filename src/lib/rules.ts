@@ -7,7 +7,10 @@ const ALLOWED = [
   "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git show*)",
   "Bash(git add*)", "Bash(git commit*)", "Bash(git restore*)", "Bash(git branch*)",
   "Bash(ls*)", "Bash(cat *)", "Bash(mkdir *)", "Bash(curl *)", "WebFetch", "WebSearch",
-  // SUPABASE_DB_URL_RO: vloga brez pravic (samo shema) — omejitev je v bazi, ne tu
+  // samo branje; brez njih sestavljen ukaz (cd …; ls … | tail …; psql …) sproži okno Dovoli
+  "Bash(cd *)", "Bash(pwd)", "Bash(echo *)", "Bash(head *)", "Bash(tail *)", "Bash(grep *)", "Bash(rg *)",
+  "Bash(wc *)", "Bash(sort *)", "Bash(uniq *)", "Bash(sed -n *)", "Bash(jq *)", "Bash(diff *)",
+  // SUPABASE_DB_URL_RO: vloga samo za branje (default_transaction_read_only) — omejitev je v bazi, ne tu
   "Bash(psql *)",
 ];
 // Samodejno: vsi ukazi in splet brez vprašanja, razen DANGER
@@ -59,7 +62,7 @@ export function systemPrompt(repo: { db_secrets?: string[] | null }): string {
     `nova datoteka ${MIGRATIONS_DIR}<YYYYMMDDHHMMSS>_<kratko_ime>.sql (idempotentno: if not exists / natančen where, brez BEGIN/COMMIT — izvede se v eni transakciji); po potrebi posodobi tipe v kodi.`,
     "Po objavi uporabnik SQL pregleda in ga izvede s klikom Izvedi migracijo v Klodiju; v odgovoru na kratko povej, kaj migracija naredi, in da jo izvede s tem klikom.",
     s.includes("SUPABASE_DB_URL_RO")
-      ? `Shemo trenutne baze lahko bereš: psql "$SUPABASE_DB_URL_RO" -c '\\d ime_tabele' (vloga samo za branje sheme, podatkov ne vidi).`
+      ? `Bazo lahko bereš (samo branje; shema in, če jih vloga sme, podatki v shemi public): psql "$SUPABASE_DB_URL_RO" -c '\\d ime_tabele' ali -c 'select …'. Pred podatkovno migracijo preberi vrstice, ki jih bo spremenila, in v odgovoru povej, kaj se bo zgodilo; če branje vrne permission denied, piši idempotentno migracijo z natančnim where.`
       : "",
   ].filter(Boolean).join(" ");
 }

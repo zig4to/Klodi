@@ -175,11 +175,16 @@ export default function Setup() {
                 <Cmd text="gh secret set SUPABASE_DB_URL -R <lastnik>/<repo>" />
               </li>
               <li>
-                Da Claude vidi shemo (tabele, stolpce, RLS), v SQL Editorju ustvari vlogo <b>brez pravic</b> (podatkov ne vidi, pisati ne more) z
+                Da Claude vidi shemo (tabele, stolpce, RLS), v SQL Editorju ustvari vlogo <b>samo za branje</b> (pisati ne more) z
                 lastnim geslom:
                 <Cmd text="create role klodi_ro with login noinherit password 'DOLGO_NAKLJUČNO_GESLO'; alter role klodi_ro set default_transaction_read_only = on; alter role klodi_ro set statement_timeout = '15s';" />
                 in jo dodaj kot drugi secret (niz kot zgoraj, uporabnik <code>klodi_ro.&lt;ref&gt;</code> namesto <code>postgres.&lt;ref&gt;</code>):
                 <Cmd text="gh secret set SUPABASE_DB_URL_RO -R <lastnik>/<repo>" />
+              </li>
+              <li>
+                Neobvezno: da Claude pred podatkovno migracijo prebere tudi <b>podatke</b> (samo branje, vse tabele v <code>public</code>, mimo RLS):
+                <Cmd text="grant usage on schema public to klodi_ro; grant select on all tables in schema public to klodi_ro; alter default privileges for role postgres in schema public grant select on tables to klodi_ro; alter role klodi_ro bypassrls;" />
+                Tabele z žetoni ali zasebnimi podatki izvzemi z <code>revoke select on &lt;tabela&gt; from klodi_ro</code>.
               </li>
               <li className="text-gray-500 dark:text-gray-400">
                 Klikni <b>Preveri</b> pri repozitoriju. V načinu PR se migracija izvede šele, ko je PR združen.
@@ -226,7 +231,7 @@ export default function Setup() {
                       {["SUPABASE_DB_URL", "SUPABASE_DB_URL_RO"].map((n) => (
                         <span
                           key={n}
-                          title={n === "SUPABASE_DB_URL" ? "Migracije (job migriraj)" : "Shema za Clauda (samo branje)"}
+                          title={n === "SUPABASE_DB_URL" ? "Migracije (job migriraj)" : "Branje baze za Clauda (samo branje)"}
                           className={`rounded-full px-2 py-0.5 font-medium ${(r.db_secrets || []).includes(n) ? "bg-green-500/15 text-green-700 dark:text-green-400" : "bg-gray-500/10 text-gray-500 dark:text-gray-400"}`}
                         >
                           {n.replace("SUPABASE_", "")}
